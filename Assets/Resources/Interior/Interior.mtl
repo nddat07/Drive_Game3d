@@ -1,0 +1,37 @@
+newmtl Dark_Metal
+Kd 0.249 0.249 0.249
+d 1.00
+newmtl Glossy_Black
+Kd 0.000 0.000 0.000
+d 1.00
+newmtl Interior
+Kd 1.000 1.000 1.000
+d 1.00
+map_Kd tex_9.png
+newmtl Mesh
+Kd 1.000 1.000 1.000
+d 1.00
+map_Kd tex_10.png
+map_Bump tex_11.png
+newmtl Logo_on_Seats
+Kd 1.000 1.000 1.000
+d 1.00
+map_Kd tex_9.png
+newmtl Display
+Kd 1.000 1.000 1.000
+d 1.00
+map_Kd tex_13.png
+newmtl Mirror
+Kd 1.000 1.000 1.000
+d 1.00
+newmtl Floor_Grid
+Kd 0.138 0.138 0.138
+d 1.00
+newmtl Darker_Metal
+Kd 0.117 0.117 0.117
+d 1.00
+newmtl Sticker
+Kd 1.000 1.000 1.000
+d 1.00
+map_Kd tex_14.png
+map_Bump tex_15.png

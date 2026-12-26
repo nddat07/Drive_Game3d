@@ -11,7 +11,7 @@ public class Game : MonoBehaviour {
     public readonly Trip trip = new Trip();
     public readonly List<NpcAgent> agents = new List<NpcAgent>();
     public readonly List<string> log = new List<string>();
-    public int score = 100; public bool failed; float hazard = -1, nextPoint; string file;
+    public int score = 100; public bool failed; float hazard = -1, nextPoint, started; string file;
     [RuntimeInitializeOnLoadMethod] static void Boot() { Create(); SceneManager.sceneLoaded += (s, m) => Create(); }
     static void Create() => new GameObject("Game").AddComponent<Game>();
     void Awake() {
@@ -30,21 +30,35 @@ public class Game : MonoBehaviour {
         file = Path.Combine(Application.persistentDataPath, $"trip_{DateTime.Now:yyyyMMdd_HHmmss}.json");
         Time.timeScale = 0;
     }
-    public void Begin(Mode m) { mode = m; menu = false; Time.timeScale = 1; }
+    public void Begin(Mode m) {
+        if (m == Mode.Free) Respawn(); // chỉ "Lái tự do" mới đưa xe về chỗ xuất phát
+        var sa = FindObjectOfType<SaHinh>(); if (sa) sa.Stop();
+        // lượt mới: tính lại điểm, giờ và hành trình
+        score = 100; failed = false; hazard = -1; nextPoint = 0; started = Time.time;
+        log.Clear(); trip.points.Clear();
+        file = Path.Combine(Application.persistentDataPath, $"trip_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+        mode = m; menu = false; Time.timeScale = 1;
+    }
+    public void ToMenu() { Save(); menu = true; Time.timeScale = 0; } // không tải lại màn, xe giữ nguyên chỗ
+    void Respawn() {
+        player.rb.velocity = player.rb.angularVelocity = Vector3.zero;
+        player.transform.SetPositionAndRotation(new Vector3(1.8f, 0.8f, 20), Quaternion.identity);
+        player.gear = 1; player.steer = 0;
+    }
     public void Penalty(int p, string why, bool fail = false) {
         if (mode == Mode.Free) return;
-        score = Mathf.Max(0, score - p); failed |= fail; log.Add($"{Time.timeSinceLevelLoad:0}s: {why} (-{p})");
+        score = Mathf.Max(0, score - p); failed |= fail; log.Add($"{(Time.time - started):0}s: {why} (-{p})");
     }
     public void Hazard() { if (hazard < 0) hazard = Time.time; }
     public void Save() { trip.mode = mode.ToString(); trip.score = score; trip.events = log; File.WriteAllText(file, JsonUtility.ToJson(trip)); }
     void OnApplicationQuit() { if (!menu) Save(); }
     void Update() {
         if (menu || Time.timeScale == 0) return;
-        if (mode == Mode.Challenge && Time.timeSinceLevelLoad > cfg.challengeSeconds) { Time.timeScale = 0; Save(); }
+        if (mode == Mode.Challenge && (Time.time - started) > cfg.challengeSeconds) { Time.timeScale = 0; Save(); }
         float v = player.rb.velocity.magnitude; var t = player.transform;
         if (v > .5f && Time.time >= nextPoint) {
             nextPoint = Time.time + .5f;
-            trip.points.Add(new Point { t = Time.timeSinceLevelLoad, x = t.position.x, z = t.position.z, heading = t.eulerAngles.y, kmh = v * 3.6f, limit = WorldBuilder.Zone(t.position).limit });
+            trip.points.Add(new Point { t = (Time.time - started), x = t.position.x, z = t.position.z, heading = t.eulerAngles.y, kmh = v * 3.6f, limit = WorldBuilder.Zone(t.position).limit });
         }
         if (hazard < 0) return;
         float r = Time.time - hazard;

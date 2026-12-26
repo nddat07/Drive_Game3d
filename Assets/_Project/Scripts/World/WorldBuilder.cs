@@ -133,6 +133,8 @@ public static class WorldBuilder {
         foreach (var x in new[] { 0f, 400f })
             foreach (var s in new[] { -1f, 1f })
                 Box("EdgeLine", new Vector3(x + s * 3.2f, .02f, 300), new Vector3(.15f, .01f, 593), Color.white, null, false);
+                Scenery.Build();
+                new GameObject("SaHinh").AddComponent<SaHinh>();
         foreach (var rt in routes) {
             foreach (var st in stops) rt.Add(rt.stopS, st.pos, st.dir);
             foreach (var b in busStops) { rt.Get(rt.Project(b), out _, out var d); rt.Add(rt.busS, b, d); }
