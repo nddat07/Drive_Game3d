@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+public enum Mode { Free, Practice, Challenge }
+public class Game : MonoBehaviour {
+    [Serializable] public class Point { public float t, x, z, heading, kmh; public int limit; }
+    [Serializable] public class Trip { public string mode; public int score; public List<Point> points = new List<Point>(); public List<string> events; }
+    public static Game I; public PlayerCar player; public SimConfig cfg; public Mode mode; public bool menu = true; public int aiLevel;
+    public readonly Trip trip = new Trip();
+    public readonly List<NpcAgent> agents = new List<NpcAgent>();
+    public readonly List<string> log = new List<string>();
+    public int score = 100; public bool failed; float hazard = -1, nextPoint; string file;
+    [RuntimeInitializeOnLoadMethod] static void Boot() { Create(); SceneManager.sceneLoaded += (s, m) => Create(); }
+    static void Create() => new GameObject("Game").AddComponent<Game>();
+    void Awake() {
+        I = this; Time.fixedDeltaTime = 0.01f;
+        cfg = Resources.Load<SimConfig>("SO_SimConfig"); if (!cfg) cfg = ScriptableObject.CreateInstance<SimConfig>();
+        WorldBuilder.Build();
+        player = PlayerCar.Create(new Vector3(1.8f, 0.8f, 20));
+        for (int i = 0; i < 20; i++) {
+            var k = (NpcAgent.Kind)(i % 4);
+            NpcAgent.Vehicle(k, i / 4 % 2, 70 + i * 97f, k == NpcAgent.Kind.Motorbike && i / 4 % 2 == 0 ? 2f : 0);
+        }
+        for (int i = 0; i < 12; i++)
+            NpcAgent.Walker((NpcAgent.Kind)(4 + i % 3), new Vector3(40 + (i / 2) * 60, 0, i % 2 == 0 ? 6 : 594), i % 2 == 0 ? Vector3.back : Vector3.forward);
+        foreach (var c in cfg.scenarios) NpcAgent.Walker(c.kind, c.start, c.dir);
+        gameObject.AddComponent<Hud>(); gameObject.AddComponent<AiClient>();
+        file = Path.Combine(Application.persistentDataPath, $"trip_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+        Time.timeScale = 0;
+    }
+    public void Begin(Mode m) { mode = m; menu = false; Time.timeScale = 1; }
+    public void Penalty(int p, string why, bool fail = false) {
+        if (mode == Mode.Free) return;
+        score = Mathf.Max(0, score - p); failed |= fail; log.Add($"{Time.timeSinceLevelLoad:0}s: {why} (-{p})");
+    }
+    public void Hazard() { if (hazard < 0) hazard = Time.time; }
+    public void Save() { trip.mode = mode.ToString(); trip.score = score; trip.events = log; File.WriteAllText(file, JsonUtility.ToJson(trip)); }
+    void OnApplicationQuit() { if (!menu) Save(); }
+    void Update() {
+        if (menu || Time.timeScale == 0) return;
+        if (mode == Mode.Challenge && Time.timeSinceLevelLoad > cfg.challengeSeconds) { Time.timeScale = 0; Save(); }
+        float v = player.rb.velocity.magnitude; var t = player.transform;
+        if (v > .5f && Time.time >= nextPoint) {
+            nextPoint = Time.time + .5f;
+            trip.points.Add(new Point { t = Time.timeSinceLevelLoad, x = t.position.x, z = t.position.z, heading = t.eulerAngles.y, kmh = v * 3.6f, limit = WorldBuilder.Zone(t.position).limit });
+        }
+        if (hazard < 0) return;
+        float r = Time.time - hazard;
+        if (player.Reacting) { Penalty(r > 1.5f ? 10 : r > 1 ? 5 : 0, $"Phản ứng {r:0.0}s"); hazard = -1; }
+        else if (r > 4) { Penalty(10, "Không phản ứng"); hazard = -1; }
+    }
+}
