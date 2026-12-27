@@ -51,7 +51,7 @@ public class NpcAgent : MonoBehaviour {
         }
         velocity = cross ? dir * walk[kind - Kind.Pedestrian] : Vector3.zero;
         transform.position += velocity * Time.fixedDeltaTime; moved += velocity.magnitude * Time.fixedDeltaTime;
-        if (moved >= (kind >= Kind.SideMoto ? 28 : 16)) { home = transform.position; dir = -dir; transform.rotation = Quaternion.LookRotation(dir); cross = false; moved = 0; cooldown = 20; }
+        if (moved >= (kind >= Kind.SideMoto ? 28 : 22)) { home = transform.position; dir = -dir; transform.rotation = Quaternion.LookRotation(dir); cross = false; moved = 0; cooldown = 20; }
     }
     void Drive() {
         float dt = Time.fixedDeltaTime, gap = 999, leadV = 0;
@@ -78,7 +78,7 @@ public class NpcAgent : MonoBehaviour {
                 if (cooldown <= 0 && dist < 50) { StopAt(dist); if (speed < .3f && dist < 4) { wait = 6; cooldown = 15; } }
             }
         }
-        if (lat > 0) {
+        if (kind == Kind.Motorbike && r == 0) { // xe máy tạt đầu
             var q = pc.transform.InverseTransformPoint(transform.position);
             if (!cut && q.z > 8 && q.z < 22 && Mathf.Abs(q.x) < 4 && pc.rb.velocity.magnitude > 5) { cut = true; Game.I.Hazard(); }
             if (cut) lat = Mathf.MoveTowards(lat, 0, 2 * dt);

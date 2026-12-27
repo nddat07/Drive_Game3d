@@ -27,7 +27,7 @@ public partial class Hud {
         var r = new Rect(Screen.width * .5f, 60, 260, 390); GUI.Box(r, "Hành trình");
         foreach (var p in Game.I.trip.points) {
             GUI.color = p.kmh > p.limit ? Color.red : Color.cyan;
-            GUI.DrawTexture(new Rect(r.x + 10 + p.x * .6f, r.yMax - 10 - p.z * .6f, 4, 4), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(r.x + 50 + (p.x + 325) * .17f, r.yMax - 15 - (p.z + 700) * .17f, 4, 4), Texture2D.whiteTexture);
         }
         GUI.color = Color.white;
         if (GUI.Button(new Rect(r.x, r.yMax + 10, r.width, 40), "Về menu")) Game.I.ToMenu();

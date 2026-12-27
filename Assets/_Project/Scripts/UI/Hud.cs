@@ -28,7 +28,7 @@ public partial class Hud : MonoBehaviour {
         if (now == 0 || now > over) over = now;
         for (int i = 0; i < WorldBuilder.stops.Count; i++) {
             var st = WorldBuilder.stops[i]; var off = t.position + t.forward * 2.25f - st.pos;
-            float d = Vector3.Dot(off, st.dir); bool inLane = Mathf.Abs(Vector3.Cross(off, st.dir).y) < 1.75f;
+            float d = Vector3.Dot(off, st.dir); float side = Vector3.Dot(off, Vector3.Cross(Vector3.up, st.dir)); bool inLane = side > -1.8f && side < 7.4f; // cả 3 làn
             if (inLane && light == 2) {
                 if (prev[i] < 0 && d >= 0) g.Penalty(25, "Vượt đèn đỏ", true);
                 else if (d < 0 && v > 2 && -d < v * 3) Warn(1, "Đèn đỏ phía trước");

@@ -8,10 +8,15 @@ public class SaHinh : MonoBehaviour {
     readonly List<Line> lines = new List<Line>();
     static readonly string[] names = { "Xuất phát", "Nhường người đi bộ", "Dừng và khởi hành ngang dốc", "Vệt bánh xe, đường vuông góc",
         "Ngã tư có đèn", "Đường vòng quanh co", "Ghép xe dọc", "Ghép xe ngang", "Đường sắt", "Thay đổi số", "Kết thúc" };
-    bool running, belt, left, right, hazard, stopped, up, warned, failed;
+    bool running, belt, stopped, up, warned, failed;
     int step, score; float time, stepTime, touch, hold, back, light = -1, danger = -1, overSpeed;
     bool braked, flashed; string note = "";
     Renderer lamp;
+    // trạng thái đèn lấy từ xe
+    CarEffects Lights => Game.I.player.GetComponent<CarEffects>();
+    bool left { get => Lights.left; set => Lights.left = value; }
+    bool right { get => Lights.right; set => Lights.right = value; }
+    bool hazard { get => Lights.hazard; set => Lights.hazard = value; }
     bool shortStop, gearUp, speedUp, late;
     int dangerStep;
 
@@ -109,9 +114,6 @@ public class SaHinh : MonoBehaviour {
         if (k.tKey.wasPressedThisFrame) Begin();
         if (!running || Time.timeScale == 0) return;
         if (k.bKey.wasPressedThisFrame) belt = !belt;
-        if (k.zKey.wasPressedThisFrame) { left = !left; right = false; }
-        if (k.xKey.wasPressedThisFrame) { right = !right; left = false; }
-        if (k.hKey.wasPressedThisFrame) hazard = !hazard;
 
         var p = Game.I.player; var pos = p.transform.position;
         float v = p.rb.velocity.magnitude, kmh = v * 3.6f, dt = Time.deltaTime, front = pos.x + p.transform.forward.x * 2.25f;
@@ -225,14 +227,27 @@ public class SaHinh : MonoBehaviour {
         } else if (p.throttle > .1f) back = 0;
     }
 
+    // Chữ trắng có viền: vẽ chữ màu viền lệch ra 8 hướng rồi vẽ chữ trắng đè lên
+    static void Outlined(Rect r, string text, Color edge) {
+        var style = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
+        style.normal.textColor = style.hover.textColor = edge;
+        for (int x = -2; x <= 2; x += 2)
+            for (int y = -2; y <= 2; y += 2)
+                if (x != 0 || y != 0) GUI.Label(new Rect(r.x + x, r.y + y, r.width, r.height), text, style);
+        style.normal.textColor = style.hover.textColor = Color.white;
+        GUI.Label(r, text, style);
+    }
+
     void OnGUI() {
         if (Game.I.menu) return;
         if (Time.timeScale == 0) return;
         GUI.skin.label.fontSize = GUI.skin.box.fontSize = 18;
-        if (step == 0 && !running && !failed) { GUI.Label(new Rect(10, 40, 500, 30), "Nhấn T để thi sa hình"); return; }
+        if (step == 0 && !running && !failed) return; // không hiện gì khi chưa thi (vẫn nhấn T để thi)
         string lamps = hazard ? "KHẨN CẤP" : left ? "◄ trái" : right ? "phải ►" : "tắt";
-        GUI.Box(new Rect(10, 40, 430, 110),
-            $"SA HÌNH  |  Điểm {score}  |  {(int)time / 60:00}:{(int)time % 60:00}\nBài {Mathf.Min(step + 1, 11)}: {names[Mathf.Min(step, 10)]}\nDây: {(belt ? "đã thắt" : "chưa")}  |  Xi nhan: {lamps}\n{(!running && !failed ? "ĐẠT" : "")}");
-        GUI.Label(new Rect(10, 152, 900, 30), note);
+        GUI.Box(new Rect(10, 40, 430, 110), GUIContent.none);
+        Outlined(new Rect(18, 44, 420, 104),
+            $"SA HÌNH  |  Điểm {score}  |  {(int)time / 60:00}:{(int)time % 60:00}\nBài {Mathf.Min(step + 1, 11)}: {names[Mathf.Min(step, 10)]}\nDây: {(belt ? "đã thắt" : "chưa")}  |  Xi nhan: {lamps}\n{(!running && !failed ? "ĐẠT" : "")}", Color.black);
+        bool penalty = note.StartsWith("-") || note.StartsWith("TRƯỢT"); // trừ điểm hoặc trượt: viền đỏ
+        Outlined(new Rect(10, 154, 900, 60), note, penalty ? new Color(.85f, 0, 0) : Color.black);
     }
 }

@@ -66,16 +66,20 @@ public static class Scenery {
         Grass();
         Park(130, 150);
         Lake(250, 300);
-        GasStation(22, 400);
+        GasStation(30, 400);
         School(46, 470);
         for (int i = 0; i < 260; i++) {
             float x = Random.Range(70f, 375f), z = Random.Range(35f, 565f);
             if (Vector2.Distance(new Vector2(x, z), new Vector2(130, 150)) < 45) continue;
             if (Vector2.Distance(new Vector2(x, z), new Vector2(250, 300)) < 65) continue;
             if (x < 385 && z > 372) continue; // chừa sân sa hình
+            if (WorldBuilder.OnRoad(x, z, 3)) continue; // không trồng cây giữa đường
             Tree(x, z); Tuft(x + 2, z + 1);
         }
-        for (int z = 20; z < 590; z += 14) Tree(Random.Range(412f, 440f), z);
+        for (int z = 20; z < 590; z += 14) {
+            float x = Random.Range(412f, 440f);
+            if (!WorldBuilder.OnRoad(x, z, 3)) Tree(x, z);
+        }
     }
 
     static void Grass() {

@@ -21,10 +21,11 @@ public class Game : MonoBehaviour {
         player = PlayerCar.Create(new Vector3(1.8f, 0.8f, 20));
         for (int i = 0; i < 20; i++) {
             var k = (NpcAgent.Kind)(i % 4);
-            NpcAgent.Vehicle(k, i / 4 % 2, 70 + i * 97f, k == NpcAgent.Kind.Motorbike && i / 4 % 2 == 0 ? 2f : 0);
+            float lane = k == NpcAgent.Kind.Motorbike ? 6.2f : i / 4 % 3 == 1 ? 3.45f : 0; // xe máy đi làn ngoài cùng
+            NpcAgent.Vehicle(k, i / 4 % 2, 70 + i * 97f, lane);
         }
         for (int i = 0; i < 12; i++)
-            NpcAgent.Walker((NpcAgent.Kind)(4 + i % 3), new Vector3(40 + (i / 2) * 60, 0, i % 2 == 0 ? 6 : 594), i % 2 == 0 ? Vector3.back : Vector3.forward);
+            NpcAgent.Walker((NpcAgent.Kind)(4 + i % 3), new Vector3(40 + (i / 2) * 60, 0, i % 2 == 0 ? 11 : 589), i % 2 == 0 ? Vector3.back : Vector3.forward);
         foreach (var c in cfg.scenarios) NpcAgent.Walker(c.kind, c.start, c.dir);
         gameObject.AddComponent<Hud>(); gameObject.AddComponent<AiClient>();
         file = Path.Combine(Application.persistentDataPath, $"trip_{DateTime.Now:yyyyMMdd_HHmmss}.json");

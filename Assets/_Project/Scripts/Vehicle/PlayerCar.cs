@@ -6,6 +6,12 @@ public class PlayerCar : MonoBehaviour {
     public bool Reacting => brake > .1f || Mathf.Abs(steer) > .1f;
     static readonly float[] top = { 20, 0, 30, 55, 85, 120, 170 }; // lùi, N, 1..5 (km/h)
     static readonly float[] engineBrake = { 2.5f, 0, 3f, 2.2f, 1.5f, 1f, .6f }; // độ ghì của từng số (m/s²): lùi, N, 1..5
+    static readonly float[] accel = { 1.8f, 0, 3.2f, 2.7f, 2.2f, 1.8f, 1.4f }; // sức kéo mỗi số (m/s²): lùi, N, 1..5
+    const float GasRise = 1.2f;    // độ lún chân ga bằng phím: nhỏ hơn thì vào ga chậm hơn
+    const float SteerSpeed = .7f;  // đánh hết lái mất khoảng 1,4 giây
+    const float SteerReturn = 1f;  // trả lái về giữa
+    const float WheelTurn = 540;   // vô lăng quay 1,5 vòng mỗi bên
+    float keyGas;
     RenderTexture mapTex; bool bigMap;
     Transform interiorWheel; // vô lăng của nội thất Lambo
     static readonly Vector3 wheelAxis = new Vector3(0, -.226f, .974f); // trục cột lái
@@ -63,12 +69,17 @@ public class PlayerCar : MonoBehaviour {
     }
     // Gom các mảnh SteeringWheel vào một trục quay đặt giữa vô lăng
     void SetupWheel(Transform t, GameObject m) {
-        var parts = new System.Collections.Generic.List<Renderer>();
-        foreach (var r in m.GetComponentsInChildren<Renderer>())
-            if (r.name.Contains("SteeringWheel")) parts.Add(r);
-        if (parts.Count == 0) { Debug.LogWarning("Interior.obj cũ, chưa có SteeringWheel"); return; }
-        var main = parts.Find(r => r.name.Contains("Interior_Interior")); // mảnh lớn nhất: vành vô lăng
-        var b = (main ? main : parts[0]).bounds;
+        // vô lăng nằm ở file riêng SteeringWheel.obj
+        var prefab = Resources.Load<GameObject>("Interior/SteeringWheel");
+        if (!prefab) { Debug.LogWarning("Thiếu Resources/Interior/SteeringWheel.obj"); return; }
+        var wheelModel = Instantiate(prefab, m.transform, false);
+        var parts = new System.Collections.Generic.List<Renderer>(wheelModel.GetComponentsInChildren<Renderer>());
+        if (parts.Count == 0) return;
+        var b = parts[0].bounds; float best = 0;
+        foreach (var r in parts) {
+            Paint(r);
+            if (r.bounds.size.sqrMagnitude > best) { best = r.bounds.size.sqrMagnitude; b = r.bounds; } // mảnh lớn nhất: vành vô lăng
+        }
         interiorWheel = new GameObject("WheelPivot").transform;
         interiorWheel.SetParent(t, false);
         interiorWheel.position = b.center;
@@ -129,8 +140,10 @@ public class PlayerCar : MonoBehaviour {
     static float Pedal(Joystick j, string path) { var a = j.TryGetChildControl<AxisControl>(path); return a == null ? 0 : Mathf.Clamp01((1 - a.ReadValue()) / 2); }
     void Update() {
         var k = Keyboard.current; var j = Joystick.current; if (k == null) return;
-        throttle = k.wKey.isPressed ? 1 : 0; brake = k.sKey.isPressed || k.spaceKey.isPressed ? 1 : 0; clutch = k.leftShiftKey.isPressed ? 1 : 0;
-        steer = Mathf.MoveTowards(steer, (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), Time.deltaTime * 2.5f);
+        keyGas = Mathf.MoveTowards(keyGas, k.wKey.isPressed ? 1 : 0, Time.deltaTime * (k.wKey.isPressed ? GasRise : 5)); // nhả ga thì về nhanh
+        throttle = keyGas; brake = k.sKey.isPressed || k.spaceKey.isPressed ? 1 : 0; clutch = k.leftShiftKey.isPressed ? 1 : 0;
+        float turn = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
+        steer = Mathf.MoveTowards(steer, turn, Time.deltaTime * (turn == 0 ? SteerReturn : SteerSpeed));
         if (j != null) {
             var x = j.TryGetChildControl<AxisControl>(STEER); if (x != null && Mathf.Abs(x.ReadValue()) > .02f) steer = x.ReadValue();
             throttle = Mathf.Max(throttle, Pedal(j, GAS)); brake = Mathf.Max(brake, Pedal(j, BRAKE)); clutch = Mathf.Max(clutch, Pedal(j, CLUTCH));
@@ -144,7 +157,7 @@ public class PlayerCar : MonoBehaviour {
     }
     void FixedUpdate() {
         float dt = Time.fixedDeltaTime, v = Vector3.Dot(rb.velocity, transform.forward);
-        if (gear != 0 && clutch < .5f && Mathf.Abs(v) * 3.6f < top[gear + 1]) v += (gear < 0 ? -1 : 1) * throttle * 3 * dt;
+        if (gear != 0 && clutch < .5f && Mathf.Abs(v) * 3.6f < top[gear + 1]) v += (gear < 0 ? -1 : 1) * throttle * accel[gear + 1] * dt;
         // Hộp số ghì lại: đang cài số, không đạp côn. Nhả ga càng nhiều, số càng thấp thì ghì càng mạnh
         if (gear != 0 && clutch < .5f) {
             float max0 = top[gear + 1], kmh = Mathf.Abs(v) * 3.6f;
@@ -155,7 +168,13 @@ public class PlayerCar : MonoBehaviour {
         v = Mathf.MoveTowards(v, 0, (brake * 8.5f + .15f + .0008f * v * v) * dt);
         float yaw = v / 2.6f * Mathf.Tan(steer * 32 * Mathf.Deg2Rad), max = 8 / Mathf.Max(Mathf.Abs(v), 1);
         rb.angularVelocity = Vector3.up * Mathf.Clamp(yaw, -max, max);
-        rb.velocity = transform.forward * v + Vector3.up * rb.velocity.y;
+        // Lên / xuống cầu vượt: giữ xe theo độ cao mặt cầu và nghiêng thân xe
+        float vy = rb.velocity.y, h = WorldBuilder.HeightAt(rb.position);
+        if (h > .01f) vy = Mathf.Clamp((h + .6f - rb.position.y) / dt, -8, 8);
+        float slope = (WorldBuilder.HeightAt(rb.position + transform.forward * 1.5f) - WorldBuilder.HeightAt(rb.position - transform.forward * 1.5f)) / 3;
+        var tilt3 = Quaternion.Euler(-Mathf.Atan(slope) * Mathf.Rad2Deg, 0, 0);
+        body.transform.localRotation = cabin.transform.localRotation = tilt3;
+        rb.velocity = transform.forward * v + Vector3.up * vy;
     }
     void LateUpdate() {
         var t = transform;
@@ -165,19 +184,19 @@ public class PlayerCar : MonoBehaviour {
         }
         if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) { orbit = 0; tilt = 12; }
         if (first) {
-            cam.transform.position = t.TransformPoint(new Vector3(-.38f, .55f, .05f));
-            cam.transform.rotation = t.rotation * Quaternion.Euler(5, 0, 0);
+            cam.transform.position = cabin.transform.TransformPoint(new Vector3(-.38f, .55f, .05f));
+            cam.transform.rotation = cabin.transform.rotation * Quaternion.Euler(5, 0, 0);
         } else {
             var rot = Quaternion.Euler(tilt, t.eulerAngles.y + orbit, 0);
             cam.transform.position = t.position + Vector3.up + rot * new Vector3(0, 0, -8.5f);
             cam.transform.rotation = rot;
         }
-        wheel.localRotation = Quaternion.Euler(0, 0, -steer * 180) * Quaternion.Euler(70, 0, 0);
-        if (interiorWheel) interiorWheel.localRotation = Quaternion.AngleAxis(-steer * 180, wheelAxis);
+        wheel.localRotation = Quaternion.Euler(0, 0, -steer * WheelTurn) * Quaternion.Euler(70, 0, 0);
+        if (interiorWheel) interiorWheel.localRotation = Quaternion.AngleAxis(-steer * WheelTurn, wheelAxis);
         dash.text = $"{rb.velocity.magnitude * 3.6f:0} km/h";
         marker.SetPositionAndRotation(new Vector3(t.position.x, 60, t.position.z), t.rotation);
         bool full = bigMap || Time.timeScale == 0;
-        map.orthographicSize = full ? 385 : 130;
+        map.orthographicSize = full ? 1020 : 130;
         map.transform.position = full ? new Vector3(200, 200, 300) : new Vector3(t.position.x, 200, t.position.z);
         map.transform.rotation = Quaternion.Euler(90, full ? 0 : t.eulerAngles.y, 0);
         marker.localScale = full ? new Vector3(14, 1, 24) : new Vector3(6, 1, 12);
@@ -185,13 +204,14 @@ public class PlayerCar : MonoBehaviour {
     void OnGUI() {
         if (Game.I.menu) return;
         Rect r;
-        if (Time.timeScale == 0) { float d = Mathf.Min(Screen.width * .4f, Screen.height * .85f); r = new Rect(Screen.width - d - 20, (Screen.height - d) / 2, d, d); }
+        if (Time.timeScale == 0) { float d = Mathf.Min(Screen.width * .4f, Screen.height * .85f); float x = Mathf.Max(Screen.width - d - 20, Screen.width * .5f + 270); // không đè lên nút "Về menu"
+            d = Mathf.Min(d, Screen.width - x - 10); r = new Rect(x, (Screen.height - d) / 2, d, d); }
         else if (bigMap) { float d = Screen.height * .85f; r = new Rect((Screen.width - d) / 2, (Screen.height - d) / 2, d, d); }
         else { float d = Screen.height * .3f; r = new Rect(12, Screen.height - d - 12, d, d); }
         float half = r.width / 2;
         GUI.DrawTexture(r, mapTex, ScaleMode.StretchToFill, true, 0, Color.white, 0, half); // cắt tròn
         GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Color.white, 3, half); // viền
-        if (GUI.Button(r, GUIContent.none, GUIStyle.none)) bigMap = !bigMap;
+        if (Time.timeScale > 0 && GUI.Button(r, GUIContent.none, GUIStyle.none)) bigMap = !bigMap; // lúc tạm dừng bản đồ không bắt chuột
     }
     void OnCollisionEnter(Collision c) {
         var a = c.gameObject.GetComponent<NpcAgent>();
