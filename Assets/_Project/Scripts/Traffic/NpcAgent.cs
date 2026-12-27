@@ -14,7 +14,12 @@ public class NpcAgent : MonoBehaviour {
     public static bool AddModel(string name, Transform parent, float target, bool byHeight, float bottom) {
         var list = Resources.LoadAll<GameObject>("Npc/" + name); // mọi prefab trong thư mục
         if (list.Length == 0) return false;
-        var m = Instantiate(list[Random.Range(0, list.Length)]);
+        var chosen = list[Random.Range(0, list.Length)];
+        if (name == "Player") { // xe đã chọn trong hồ sơ
+            chosen = list[0];
+            foreach (var x in list) if (x.name == PlayerPrefs.GetString("car")) chosen = x;
+        }
+        var m = Instantiate(chosen);
         var rs = m.GetComponentsInChildren<Renderer>();
         if (rs.Length == 0) { Destroy(m); return false; }
         foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);

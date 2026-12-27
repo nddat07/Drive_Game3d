@@ -110,7 +110,7 @@ public class SaHinh : MonoBehaviour {
     }
 
     void Update() {
-        var k = Keyboard.current; if (k == null || Game.I.menu) return;
+        var k = Keyboard.current; if (k == null || Profile.Visible) return; // đang mở menu thì bỏ qua phím
         if (k.tKey.wasPressedThisFrame) Begin();
         if (!running || Time.timeScale == 0) return;
         if (k.bKey.wasPressedThisFrame) belt = !belt;
@@ -195,6 +195,7 @@ public class SaHinh : MonoBehaviour {
         } else if (front > 260 && Mathf.Abs(pos.z - 510) < 5) {
             if (!right) Minus(5, "Không xi nhan phải");
             running = false; note = "Hoàn thành bài thi";
+            if (score >= 80) PlayerPrefs.SetInt("sahinh", PlayerPrefs.GetInt("sahinh") + 1); // cho thành tựu
         }
         if (!failed && score < 80) Fail("Dưới 80 điểm");
     }
@@ -244,10 +245,11 @@ public class SaHinh : MonoBehaviour {
         GUI.skin.label.fontSize = GUI.skin.box.fontSize = 18;
         if (step == 0 && !running && !failed) return; // không hiện gì khi chưa thi (vẫn nhấn T để thi)
         string lamps = hazard ? "KHẨN CẤP" : left ? "◄ trái" : right ? "phải ►" : "tắt";
-        GUI.Box(new Rect(10, 40, 430, 110), GUIContent.none);
-        Outlined(new Rect(18, 44, 420, 104),
+        float top = Screen.height * .24f + 24; // nằm dưới bản đồ
+        GUI.Box(new Rect(10, top, 430, 110), GUIContent.none);
+        Outlined(new Rect(18, top + 4, 420, 104),
             $"SA HÌNH  |  Điểm {score}  |  {(int)time / 60:00}:{(int)time % 60:00}\nBài {Mathf.Min(step + 1, 11)}: {names[Mathf.Min(step, 10)]}\nDây: {(belt ? "đã thắt" : "chưa")}  |  Xi nhan: {lamps}\n{(!running && !failed ? "ĐẠT" : "")}", Color.black);
         bool penalty = note.StartsWith("-") || note.StartsWith("TRƯỢT"); // trừ điểm hoặc trượt: viền đỏ
-        Outlined(new Rect(10, 154, 900, 60), note, penalty ? new Color(.85f, 0, 0) : Color.black);
+        Outlined(new Rect(10, top + 114, 900, 60), note, penalty ? new Color(.85f, 0, 0) : Color.black);
     }
 }

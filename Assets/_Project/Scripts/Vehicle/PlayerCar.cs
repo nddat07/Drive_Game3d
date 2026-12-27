@@ -202,15 +202,24 @@ public class PlayerCar : MonoBehaviour {
         marker.localScale = full ? new Vector3(14, 1, 24) : new Vector3(6, 1, 12);
     }
     void OnGUI() {
-        if (Game.I.menu) return;
+        if (Profile.Visible) return; // đang mở menu thì ẩn bản đồ
         Rect r;
         if (Time.timeScale == 0) { float d = Mathf.Min(Screen.width * .4f, Screen.height * .85f); float x = Mathf.Max(Screen.width - d - 20, Screen.width * .5f + 270); // không đè lên nút "Về menu"
             d = Mathf.Min(d, Screen.width - x - 10); r = new Rect(x, (Screen.height - d) / 2, d, d); }
         else if (bigMap) { float d = Screen.height * .85f; r = new Rect((Screen.width - d) / 2, (Screen.height - d) / 2, d, d); }
-        else { float d = Screen.height * .3f; r = new Rect(12, Screen.height - d - 12, d, d); }
+        else { float d = Screen.height * .24f; r = new Rect(20, 14, d, d); } // góc trên bên trái
         float half = r.width / 2;
         GUI.DrawTexture(r, mapTex, ScaleMode.StretchToFill, true, 0, Color.white, 0, half); // cắt tròn
         GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Color.white, 3, half); // viền
+        if (!bigMap && Time.timeScale > 0) { // chữ N xoay theo hướng xe, chấm ở giữa là xe
+            float a = -transform.eulerAngles.y * Mathf.Deg2Rad;
+            var n = r.center + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * (half - 14);
+            var st = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18, fontStyle = FontStyle.Bold };
+            st.normal.textColor = st.hover.textColor = Color.white;
+            GUI.DrawTexture(new Rect(n.x - 11, n.y - 11, 22, 22), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, .65f), 0, 11);
+            GUI.Label(new Rect(n.x - 12, n.y - 13, 24, 26), "N", st);
+            GUI.DrawTexture(new Rect(r.center.x - 6, r.center.y - 6, 12, 12), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(1f, .5f, .08f), 0, 6);
+        }
         if (Time.timeScale > 0 && GUI.Button(r, GUIContent.none, GUIStyle.none)) bigMap = !bigMap; // lúc tạm dừng bản đồ không bắt chuột
     }
     void OnCollisionEnter(Collision c) {

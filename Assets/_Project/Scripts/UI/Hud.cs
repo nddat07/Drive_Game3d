@@ -1,10 +1,7 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 public partial class Hud : MonoBehaviour {
     int level, over; string message = ""; readonly float[] prev = new float[16]; public float gap = 999, closing;
     void Update() {
-        var k = Keyboard.current;
-        if (!Game.I.menu && k != null && k.escapeKey.wasPressedThisFrame) { Time.timeScale = Time.timeScale > 0 ? 0 : 1; if (Time.timeScale == 0) Game.I.Save(); }
         var g = Game.I; var p = g.player; var t = p.transform; float v = p.rb.velocity.magnitude, kmh = v * 3.6f;
         int light = WorldBuilder.Light();
         foreach (var l in WorldBuilder.lamps) l.material.color = light == 0 ? Color.green : light == 1 ? Color.yellow : Color.red;
@@ -41,15 +38,11 @@ public partial class Hud : MonoBehaviour {
     void OnGUI() {
         var g = Game.I; var p = g.player; var z = WorldBuilder.Zone(p.transform.position);
         GUI.skin.label.fontSize = GUI.skin.box.fontSize = GUI.skin.button.fontSize = 20;
-        if (g.menu) { Menu(); return; }
+        if (Profile.Visible) return; // menu do Profile.cs vẽ
         var gear = p.gear < 0 ? "R" : p.gear == 0 ? "N" : p.gear.ToString();
         GUI.Box(new Rect(Screen.width - 270, Screen.height - 160, 260, 150),
             $"{p.rb.velocity.magnitude * 3.6f:0} km/h  |  Số {gear}\nGiới hạn: {z.limit}\n{z.name}\nĐiểm: {g.score}\nx={p.transform.position.x:0}  z={p.transform.position.z:0}");
         if (level > 0 && g.mode != Mode.Challenge) { GUI.color = level == 2 ? Color.red : Color.yellow; GUI.Box(new Rect(Screen.width / 2 - 200, 20, 400, 36), message); GUI.color = Color.white; }
-        GUI.Label(new Rect(10, 10, 800, 30), "WASD lái | Shift côn + E/Q số | V góc nhìn | Esc kết quả");
-        if (Time.timeScale > 0) return;
-        RouteMap();
-        GUI.Box(new Rect(40, 60, Screen.width * .45f, Screen.height - 120),
-            $"KẾT QUẢ: {g.score}/100 - {(g.score >= 70 && !g.failed ? "ĐẠT" : "KHÔNG ĐẠT")}\n\n" + string.Join("\n", g.log.GetRange(Mathf.Max(0, g.log.Count - 18), Mathf.Min(18, g.log.Count))));
+        GUI.Label(new Rect(10, Screen.height - 34, 800, 30), "WASD lái | Shift côn + E/Q số | V góc nhìn | Esc menu");
     }
 }
